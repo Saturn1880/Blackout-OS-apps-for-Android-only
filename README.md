@@ -34,7 +34,7 @@ on any platform.
 | Blackout Messages | 1.0 |
 | Blackout UI | 1.3 |
 | Blackout Antivirus | 1.0 |
-| Blackout Store | 1.0 |
+| Blackout Store | 1.1 |
 
 ### Web apps
 
