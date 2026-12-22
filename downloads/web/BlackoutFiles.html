@@ -1,0 +1,815 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Blackout Files</title>
+<meta name="theme-color" content="#0B0B0D">
+<!-- The manifest <link> is added by the PWA script below, only over http(s):
+     a static link makes Chromium log a CORS error when run from a file. -->
+<style>
+  :root{
+    --bg:#0B0B0D; --panel:#141417; --raised:#1C1C21; --hover:#232329;
+    --text:#F4F4F6; --muted:#A1A1AA; --border:#3A3A42; --accent:#C9CDD6;
+    --danger:#E5484D; --ok:#4CC38A;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  html,body{height:100%;}
+  body{
+    background:var(--bg); color:var(--text);
+    font-family:-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+    display:flex; flex-direction:column; height:100vh; overflow:hidden;
+  }
+  /* ---------- header ---------- */
+  header{
+    display:flex; align-items:center; gap:12px;
+    padding:10px 16px; background:var(--panel); border-bottom:1px solid var(--border);
+    flex:0 0 auto;
+  }
+  header img{width:36px; height:36px; border-radius:8px;}
+  header h1{font-size:19px; font-weight:600; letter-spacing:.4px;}
+  header p{font-size:12px; color:var(--muted);}
+  /* ---------- toolbar ---------- */
+  #toolbar{
+    display:flex; flex-wrap:wrap; gap:8px; align-items:center;
+    padding:10px 16px; background:var(--panel); border-bottom:1px solid var(--border);
+    flex:0 0 auto;
+  }
+  button{
+    background:var(--raised); color:var(--text); border:1px solid var(--border);
+    border-radius:8px; padding:9px 14px; font-size:14px; cursor:pointer;
+    min-height:40px; transition:background .12s ease;
+  }
+  button:hover:not(:disabled){background:var(--hover);}
+  button:disabled{opacity:.38; cursor:not-allowed;}
+  button.primary{border-color:var(--accent); font-weight:600;}
+  button.danger{border-color:var(--danger); color:#FFB3B8;}
+  #dirtyDot{color:#FFC24B; font-size:15px; margin-left:2px; display:none;}
+  #currentName{font-size:13px; color:var(--muted); margin-left:auto; overflow:hidden;
+    text-overflow:ellipsis; white-space:nowrap; max-width:46vw;}
+  /* ---------- notices ---------- */
+  #notice{
+    display:none; margin:12px 16px 0; padding:12px 14px; border-radius:10px;
+    background:#2A2118; border:1px solid #6B5316; color:#F2D38A; font-size:14px; line-height:1.45;
+  }
+  #errorBar{
+    display:none; margin:12px 16px 0; padding:12px 14px; border-radius:10px;
+    background:#2B1618; border:1px solid #6E2A2E; color:#FFB3B8; font-size:14px; line-height:1.45;
+  }
+  #notice.show, #errorBar.show{display:block;}
+  #errorBar button, #notice button{margin-left:10px; padding:4px 10px; min-height:30px; font-size:13px;}
+  /* ---------- main layout ---------- */
+  #main{flex:1 1 auto; display:flex; min-height:0;}
+  #sidebar{
+    width:300px; flex:0 0 300px; background:var(--panel); border-right:1px solid var(--border);
+    display:flex; flex-direction:column; min-height:0;
+  }
+  #crumbs{
+    padding:10px 12px; border-bottom:1px solid var(--border); font-size:13px;
+    color:var(--muted); display:flex; flex-wrap:wrap; gap:4px; align-items:center; min-height:41px;
+  }
+  #crumbs .crumb{color:var(--accent); cursor:pointer; background:none; border:none;
+    padding:2px 4px; min-height:0; font-size:13px; border-radius:4px;}
+  #crumbs .crumb:hover{background:var(--hover);}
+  #crumbs .sep{color:var(--muted);}
+  #fileList{flex:1 1 auto; overflow-y:auto; padding:6px;}
+  .groupLabel{font-size:11px; text-transform:uppercase; letter-spacing:.8px;
+    color:var(--muted); padding:10px 8px 4px;}
+  .entry{
+    display:flex; align-items:center; gap:9px; padding:9px 8px; border-radius:8px;
+    cursor:pointer; font-size:14px; user-select:none; -webkit-user-select:none;
+  }
+  .entry:hover{background:var(--hover);}
+  .entry.selected{background:var(--raised); outline:1px solid var(--border);}
+  .entry .icon{font-size:17px; flex:0 0 22px; text-align:center;}
+  .entry .nm{flex:1 1 auto; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+  .entry .sz{font-size:11px; color:var(--muted); flex:0 0 auto;}
+  .emptyNote{padding:16px 12px; color:var(--muted); font-size:13px; line-height:1.5;}
+  /* ---------- remembered folders & files (v1.1) ---------- */
+  #remembered{display:none; border-bottom:1px solid var(--border); max-height:42%;
+    overflow-y:auto; padding:2px 6px 6px; flex:0 0 auto;}
+  #remembered.show{display:block;}
+  .memRow{display:flex; align-items:center; gap:9px; padding:7px 8px; border-radius:8px; font-size:14px;}
+  .memRow:hover{background:var(--hover);}
+  .memRow .icon{font-size:17px; flex:0 0 22px; text-align:center;}
+  .memRow .nm{flex:1 1 auto; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; cursor:pointer;}
+  .memRow .forget{flex:0 0 auto; min-height:30px; padding:3px 10px; font-size:12px; color:var(--muted);}
+  .memRow .forget:hover{color:var(--text);}
+  /* ---------- content ---------- */
+  #content{flex:1 1 auto; display:flex; flex-direction:column; min-width:0; background:var(--bg);}
+  #editor{
+    flex:1 1 auto; width:100%; background:var(--bg); color:var(--text);
+    border:none; outline:none; resize:none; padding:14px 16px;
+    font-family:"Cascadia Code",Consolas,"SF Mono",Menlo,monospace; font-size:14px; line-height:1.55;
+    display:none;
+  }
+  #preview{flex:1 1 auto; display:none; align-items:center; justify-content:center; padding:18px; overflow:auto;}
+  #preview img{max-width:100%; max-height:100%; border-radius:8px; border:1px solid var(--border);}
+  #infoPane{flex:1 1 auto; display:none; padding:26px; color:var(--muted); font-size:14px; line-height:1.7;}
+  #infoPane h2{color:var(--text); font-size:17px; margin-bottom:8px; word-break:break-all;}
+  #welcome{flex:1 1 auto; padding:30px 26px; color:var(--muted); font-size:14px; line-height:1.7;}
+  #welcome h2{color:var(--text); font-size:18px; margin-bottom:10px;}
+  /* ---------- modals ---------- */
+  .modalWrap{
+    position:fixed; inset:0; background:rgba(0,0,0,.62); display:none;
+    align-items:center; justify-content:center; z-index:50; padding:18px;
+  }
+  .modalWrap.show{display:flex;}
+  .modal{
+    background:var(--panel); border:1px solid var(--border); border-radius:12px;
+    padding:20px; width:100%; max-width:400px;
+  }
+  .modal h3{font-size:16px; margin-bottom:10px;}
+  .modal p{font-size:14px; color:var(--muted); line-height:1.55; margin-bottom:14px; word-break:break-word;}
+  .modal input{
+    width:100%; background:var(--bg); color:var(--text); border:1px solid var(--border);
+    border-radius:8px; padding:10px 12px; font-size:15px; margin-bottom:16px; outline:none;
+  }
+  .modal input:focus{border-color:var(--accent);}
+  .modal .row{display:flex; gap:8px; justify-content:flex-end;}
+  /* ---------- toast ---------- */
+  #toast{
+    position:fixed; left:50%; bottom:26px; transform:translateX(-50%) translateY(20px);
+    background:var(--raised); color:var(--text); border:1px solid var(--border);
+    padding:10px 18px; border-radius:9px; font-size:14px; opacity:0; pointer-events:none;
+    transition:opacity .18s ease, transform .18s ease; z-index:60; max-width:88vw; text-align:center;
+  }
+  #toast.show{opacity:1; transform:translateX(-50%) translateY(0);}
+  /* ---------- narrow screens ---------- */
+  @media (max-width:720px){
+    #main{flex-direction:column;}
+    #sidebar{width:100%; flex:0 0 38%; border-right:none; border-bottom:1px solid var(--border);}
+    #currentName{max-width:100%; margin-left:0; width:100%;}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <img src="data:image/png;base64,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" alt="Blackout OS logo">
+  <div>
+    <h1>Blackout Files</h1>
+    <p>Real files on your device — open, edit, save. · v1.1</p>
+  </div>
+</header>
+
+<div id="toolbar">
+  <button id="btnOpenFile" class="primary">Open File</button>
+  <button id="btnOpenFolder" class="primary">Open Folder</button>
+  <button id="btnNew" disabled>New File</button>
+  <button id="btnSave" disabled>Save<span id="dirtyDot" title="Unsaved changes"> ●</span></button>
+  <button id="btnDelete" class="danger" disabled>Delete</button>
+  <span id="currentName"></span>
+</div>
+
+<div id="notice"></div>
+<div id="errorBar"></div>
+
+<div id="main">
+  <aside id="sidebar">
+    <div id="crumbs"><span>Nothing open yet</span></div>
+    <div id="remembered"></div>
+    <div id="fileList"><div class="emptyNote">Open a file or a folder to get started.<br><br>When you open a folder, Blackout Files asks Chrome or Edge for permission to read and write in it — your files never leave your device.</div></div>
+  </aside>
+  <section id="content">
+    <div id="welcome">
+      <h2>Welcome to Blackout Files</h2>
+      <p><b>Open File</b> picks one or more files to view and edit.<br>
+      <b>Open Folder</b> lets you browse a whole folder, create new files in it, and delete files you no longer need.<br><br>
+      Text files open in the editor — press <b>Save</b> (or Ctrl+S) and the change is written back to the real file on your device. Pictures open as a preview.<br><br>
+      Folders and files you open are remembered in the list on the left — next time, one click reopens them, no picker. <b>Forget</b> removes a shortcut from that list only; it never deletes the real file.</p>
+    </div>
+    <textarea id="editor" spellcheck="false" placeholder=""></textarea>
+    <div id="preview"><img id="previewImg" alt="Image preview"></div>
+    <div id="infoPane"></div>
+  </section>
+</div>
+
+<!-- New File modal -->
+<div class="modalWrap" id="newModal">
+  <div class="modal">
+    <h3>New file</h3>
+    <p id="newModalWhere"></p>
+    <input id="newName" type="text" placeholder="e.g. notes.txt" autocomplete="off">
+    <div class="row">
+      <button id="newCancel">Cancel</button>
+      <button id="newCreate" class="primary">Create</button>
+    </div>
+  </div>
+</div>
+
+<!-- Delete confirm modal -->
+<div class="modalWrap" id="delModal">
+  <div class="modal">
+    <h3>Delete this?</h3>
+    <p id="delText"></p>
+    <div class="row">
+      <button id="delCancel">Keep it</button>
+      <button id="delConfirm" class="danger">Delete</button>
+    </div>
+  </div>
+</div>
+
+<input type="file" id="fallbackInput" style="display:none">
+<div id="toast"></div>
+
+<script>
+"use strict";
+/* ============================================================
+   Blackout Files v1.1 — real device files via File System Access
+   ============================================================ */
+const $ = (id) => document.getElementById(id);
+const els = {
+  toolbar: $("toolbar"), crumbs: $("crumbs"), list: $("fileList"), remembered: $("remembered"),
+  editor: $("editor"), preview: $("preview"), previewImg: $("previewImg"),
+  info: $("infoPane"), welcome: $("welcome"), notice: $("notice"), errorBar: $("errorBar"),
+  btnOpenFile: $("btnOpenFile"), btnOpenFolder: $("btnOpenFolder"),
+  btnNew: $("btnNew"), btnSave: $("btnSave"), btnDelete: $("btnDelete"),
+  dirtyDot: $("dirtyDot"), currentName: $("currentName"), toast: $("toast"),
+  newModal: $("newModal"), newName: $("newName"), newModalWhere: $("newModalWhere"),
+  delModal: $("delModal"), delText: $("delText"), fallbackInput: $("fallbackInput"),
+};
+
+const TEXT_EXTS = new Set(["txt","md","markdown","html","htm","css","js","mjs","json","csv","tsv",
+  "log","xml","svg","py","rb","java","c","cpp","h","sh","yml","yaml","toml","ini","cfg","text","srt"]);
+const IMG_EXTS = new Set(["png","jpg","jpeg","gif","webp","bmp","ico","avif"]);
+
+const state = {
+  api: typeof window.showOpenFilePicker === "function" && typeof window.showDirectoryPicker === "function",
+  dirStack: [],          // directory handles, root first; last = current folder
+  loose: [],             // file handles picked with Open File: [{name, handle}]
+  selected: null,        // {name, kind, handle, inFolder:boolean}
+  fileHandle: null,      // handle of the file loaded in the editor/preview
+  fileName: "",
+  dirty: false,
+  fallback: false,       // true when running the no-API fallback flow
+  fallbackName: "",
+};
+
+function extOf(name){ const i = name.lastIndexOf("."); return i >= 0 ? name.slice(i+1).toLowerCase() : ""; }
+function currentDir(){ return state.dirStack.length ? state.dirStack[state.dirStack.length-1] : null; }
+function fmtSize(n){
+  if (n == null) return "";
+  if (n < 1024) return n + " B";
+  if (n < 1024*1024) return (n/1024).toFixed(1) + " KB";
+  return (n/(1024*1024)).toFixed(1) + " MB";
+}
+function iconFor(name, kind){
+  if (kind === "directory") return "📁";
+  const e = extOf(name);
+  if (IMG_EXTS.has(e) || e === "svg") return "🖼️";
+  if (TEXT_EXTS.has(e)) return "📝";
+  return "📄";
+}
+
+let toastTimer = null;
+function toast(msg){
+  els.toast.textContent = msg;
+  els.toast.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => els.toast.classList.remove("show"), 2600);
+}
+function showError(msg){
+  els.errorBar.innerHTML = "";
+  const span = document.createElement("span"); span.textContent = msg;
+  const btn = document.createElement("button"); btn.textContent = "Dismiss";
+  btn.addEventListener("click", () => els.errorBar.classList.remove("show"));
+  els.errorBar.append(span, btn);
+  els.errorBar.classList.add("show");
+}
+function fail(err, context){
+  if (err && err.name === "AbortError") return; // user closed a picker — not an error
+  let detail = "";
+  if (err){
+    if (err.name === "NotAllowedError") detail = " Permission was denied. Pick the file or folder again and choose Allow.";
+    else if (err.name === "NotFoundError") detail = " It may have been moved or deleted outside Blackout Files.";
+    else if (err.name === "InvalidModificationError") detail = " That only works on empty folders — delete the files inside it first.";
+    else if (err.message) detail = " (" + err.message + ")";
+  }
+  showError(context + "." + detail);
+}
+
+/* ---------- permissions ---------- */
+async function ensurePermission(handle, write){
+  if (!handle || typeof handle.queryPermission !== "function") return true;
+  const opts = { mode: write ? "readwrite" : "read" };
+  try{
+    if ((await handle.queryPermission(opts)) === "granted") return true;
+    if ((await handle.requestPermission(opts)) === "granted") return true;
+  }catch(e){ /* some browsers throw if not from a user gesture */ }
+  return false;
+}
+
+/* ---------- remembered folders & files (v1.1) ----------
+   Handles the user granted through the pickers are stored in IndexedDB
+   (FileSystemHandles serialize natively in Chrome), so coming back to a
+   folder or file is one click — queryPermission / requestPermission,
+   no picker — instead of hunting through the file dialog again. */
+const IDB_NAME = "blackout-files", IDB_STORE = "handles";
+function idbOpen(){
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(IDB_NAME, 1);
+    req.onupgradeneeded = () => {
+      if (!req.result.objectStoreNames.contains(IDB_STORE))
+        req.result.createObjectStore(IDB_STORE, { keyPath: "id", autoIncrement: true });
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+function idbReq(req){
+  return new Promise((resolve, reject) => {
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+async function idbAll(){
+  const db = await idbOpen();
+  try{
+    const store = db.transaction(IDB_STORE, "readonly").objectStore(IDB_STORE);
+    const [records, keys] = await Promise.all([idbReq(store.getAll()), idbReq(store.getAllKeys())]);
+    return records.map((rec, i) => Object.assign({}, rec, { id: keys[i] }));
+  } finally { db.close(); }
+}
+async function idbWrite(fn){
+  const db = await idbOpen();
+  try{
+    const tx = db.transaction(IDB_STORE, "readwrite");
+    const done = new Promise((resolve, reject) => {
+      tx.oncomplete = resolve;
+      tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error);
+    });
+    const out = fn(tx.objectStore(IDB_STORE));
+    await done;
+    return out;
+  } finally { db.close(); }
+}
+async function idbPut(rec){ return idbWrite(store => idbReq(store.put(rec))); }
+async function idbDelete(id){ return idbWrite(store => idbReq(store.delete(id))); }
+async function sameEntry(a, b){
+  if (!a || !b) return false;
+  if (a === b) return true;
+  if (typeof a.isSameEntry === "function"){
+    try{ return !!(await a.isSameEntry(b)); }catch(e){ /* fall through to name check */ }
+  }
+  return a.kind === b.kind && a.name === b.name;
+}
+async function rememberHandle(handle){
+  if (!state.api || !handle) return;
+  try{
+    const all = await idbAll();
+    for (const rec of all){
+      if (rec.handle && rec.handle.kind === handle.kind && (await sameEntry(rec.handle, handle))){
+        await idbPut({ id: rec.id, kind: handle.kind, name: handle.name, handle, addedAt: Date.now() });
+        renderRemembered();
+        return;
+      }
+    }
+    await idbPut({ kind: handle.kind, name: handle.name, handle, addedAt: Date.now() });
+    renderRemembered();
+  }catch(e){ /* remembering is a convenience — never let it break opening a file */ }
+}
+async function forgetRemembered(id){
+  try{ await idbDelete(id); }catch(e){ /* already gone is fine */ }
+  renderRemembered();
+  toast("Removed from your list — the real file or folder was not touched.");
+}
+function rememberedRow(rec){
+  const row = document.createElement("div");
+  row.className = "memRow";
+  const ic = document.createElement("span"); ic.className = "icon"; ic.textContent = iconFor(rec.name, rec.kind);
+  const nm = document.createElement("span"); nm.className = "nm"; nm.textContent = rec.name;
+  nm.title = "Open “" + rec.name + "”";
+  nm.addEventListener("click", () => openRemembered(rec));
+  const fg = document.createElement("button");
+  fg.className = "forget"; fg.textContent = "Forget";
+  fg.title = "Forget — removes this shortcut from the list only. The real " +
+    (rec.kind === "directory" ? "folder" : "file") + " on your device is NOT deleted.";
+  fg.addEventListener("click", (ev) => { ev.stopPropagation(); forgetRemembered(rec.id); });
+  row.append(ic, nm, fg);
+  return row;
+}
+async function renderRemembered(){
+  const box = els.remembered;
+  if (!box) return;
+  if (!state.api){ box.classList.remove("show"); box.innerHTML = ""; return; }
+  let all = [];
+  try{ all = await idbAll(); }
+  catch(e){ box.classList.remove("show"); box.innerHTML = ""; return; }
+  const byRecent = (a, b) => (b.addedAt || 0) - (a.addedAt || 0);
+  const folders = all.filter(r => r.kind === "directory").sort(byRecent);
+  const files = all.filter(r => r.kind === "file").sort(byRecent);
+  box.innerHTML = "";
+  if (!folders.length && !files.length){ box.classList.remove("show"); return; }
+  const addGroup = (label, items) => {
+    if (!items.length) return;
+    const l = document.createElement("div"); l.className = "groupLabel"; l.textContent = label;
+    box.appendChild(l);
+    for (const rec of items) box.appendChild(rememberedRow(rec));
+  };
+  addGroup("Your folders", folders);
+  addGroup("Recent files", files);
+  box.classList.add("show");
+}
+function showStaleError(rec){
+  els.errorBar.innerHTML = "";
+  const span = document.createElement("span");
+  span.textContent = "“" + rec.name + "” couldn't be opened — it may have been moved or deleted outside Blackout Files.";
+  const btn = document.createElement("button"); btn.textContent = "Forget it";
+  btn.addEventListener("click", () => { forgetRemembered(rec.id); els.errorBar.classList.remove("show"); });
+  const dis = document.createElement("button"); dis.textContent = "Dismiss";
+  dis.addEventListener("click", () => els.errorBar.classList.remove("show"));
+  els.errorBar.append(span, btn, dis);
+  els.errorBar.classList.add("show");
+}
+async function openRemembered(rec){
+  const handle = rec.handle;
+  if (!handle){ showStaleError(rec); return; }
+  let perm;
+  try{
+    if (typeof handle.queryPermission === "function"){
+      perm = await handle.queryPermission({ mode: "readwrite" });
+      if (perm === "prompt" && typeof handle.requestPermission === "function")
+        perm = await handle.requestPermission({ mode: "readwrite" });
+    } else perm = "granted";
+  }catch(err){ showStaleError(rec); return; }
+  if (perm !== "granted"){
+    showError("Chrome or Edge didn't allow access to “" + rec.name + "” this time. It stays in your list — " +
+      "you can open it again with the " + (rec.kind === "directory" ? "Open Folder" : "Open File") + " button above.");
+    return;
+  }
+  try{
+    if (rec.kind === "directory"){
+      state.dirStack = [handle];
+      state.selected = null;
+      await refreshListing();
+      toast("Folder opened: " + rec.name);
+    } else {
+      let already = false;
+      for (const x of state.loose) if (await sameEntry(x.handle, handle)) { already = true; break; }
+      if (!already) state.loose.push({ name: rec.name, handle });
+      await refreshListing();
+      selectEntry({ name: rec.name, kind: "file", handle, inFolder: false });
+    }
+  }catch(err){ showStaleError(rec); }
+}
+
+/* ---------- listing & navigation ---------- */
+function renderCrumbs(){
+  els.crumbs.innerHTML = "";
+  if (!state.dirStack.length && !state.loose.length){
+    els.crumbs.innerHTML = "<span>Nothing open yet</span>"; return;
+  }
+  if (!state.dirStack.length){
+    els.crumbs.innerHTML = "<span>Opened files</span>"; return;
+  }
+  state.dirStack.forEach((h, i) => {
+    if (i > 0){ const s = document.createElement("span"); s.className = "sep"; s.textContent = "›"; els.crumbs.appendChild(s); }
+    const b = document.createElement("button");
+    b.className = "crumb"; b.textContent = h.name || "Folder";
+    b.addEventListener("click", () => { state.dirStack = state.dirStack.slice(0, i+1); refreshListing(); });
+    els.crumbs.appendChild(b);
+  });
+  if (state.dirStack.length > 1){
+    const up = document.createElement("button");
+    up.className = "crumb"; up.textContent = "↑ Up";
+    up.addEventListener("click", () => { state.dirStack.pop(); refreshListing(); });
+    els.crumbs.appendChild(up);
+  }
+}
+
+async function refreshListing(){
+  renderCrumbs();
+  els.list.innerHTML = "";
+  const dir = currentDir();
+
+  if (state.loose.length){
+    const label = document.createElement("div"); label.className = "groupLabel"; label.textContent = "Opened files";
+    els.list.appendChild(label);
+    for (const item of state.loose) els.list.appendChild(entryRow(item.name, "file", item.handle, false, null));
+  }
+  if (dir){
+    const label = document.createElement("div"); label.className = "groupLabel"; label.textContent = "In this folder";
+    els.list.appendChild(label);
+    let entries = [];
+    try{
+      for await (const h of dir.values()) entries.push(h);
+    }catch(err){ fail(err, "Could not list this folder"); return; }
+    entries.sort((a,b) => (a.kind === b.kind ? a.name.localeCompare(b.name) : (a.kind === "directory" ? -1 : 1)));
+    if (!entries.length){
+      const n = document.createElement("div"); n.className = "emptyNote"; n.textContent = "This folder is empty.";
+      els.list.appendChild(n);
+    }
+    for (const h of entries){
+      let size = null;
+      if (h.kind === "file"){ try{ size = (await h.getFile()).size; }catch(e){} }
+      els.list.appendChild(entryRow(h.name, h.kind, h, true, size));
+    }
+  }
+  if (!state.loose.length && !dir){
+    els.list.innerHTML = '<div class="emptyNote">Open a file or a folder to get started.</div>';
+  }
+  updateButtons();
+}
+
+function entryRow(name, kind, handle, inFolder, size){
+  const row = document.createElement("div");
+  row.className = "entry";
+  if (state.selected && state.selected.handle === handle) row.classList.add("selected");
+  const ic = document.createElement("span"); ic.className = "icon"; ic.textContent = iconFor(name, kind);
+  const nm = document.createElement("span"); nm.className = "nm"; nm.textContent = name;
+  row.append(ic, nm);
+  if (size != null){ const sz = document.createElement("span"); sz.className = "sz"; sz.textContent = fmtSize(size); row.appendChild(sz); }
+  row.addEventListener("click", () => selectEntry({ name, kind, handle, inFolder }));
+  return row;
+}
+
+async function selectEntry(entry){
+  state.selected = entry;
+  if (entry.kind === "directory"){
+    if (!(await ensurePermission(entry.handle, true))){
+      showError("Chrome or Edge needs your permission to open that folder. Try clicking it again and choose Allow.");
+      return;
+    }
+    state.dirStack.push(entry.handle);
+    refreshListing();
+    return;
+  }
+  document.querySelectorAll(".entry").forEach(r => r.classList.remove("selected"));
+  refreshSelectionHighlight();
+  loadFile(entry.handle, entry.name);
+}
+function refreshSelectionHighlight(){
+  document.querySelectorAll(".entry").forEach(r => {
+    const nm = r.querySelector(".nm");
+    r.classList.toggle("selected", !!(state.selected && nm && nm.textContent === state.selected.name));
+  });
+}
+
+/* ---------- opening files & folders ---------- */
+async function openFiles(){
+  if (state.fallback){ els.fallbackInput.click(); return; }
+  try{
+    const handles = await window.showOpenFilePicker({ multiple: true });
+    for (const h of handles){
+      await ensurePermission(h, true);
+      rememberHandle(h); // v1.1: keep it for one-click reopening next time
+      if (!state.loose.some(x => x.name === h.name)) state.loose.push({ name: h.name, handle: h });
+    }
+    await refreshListing();
+    if (handles.length) selectEntry({ name: handles[0].name, kind: "file", handle: handles[0], inFolder: false });
+  }catch(err){ fail(err, "Could not open the file"); }
+}
+
+async function openFolder(){
+  try{
+    const dir = await window.showDirectoryPicker({ mode: "readwrite" });
+    if (!(await ensurePermission(dir, true))){
+      showError("Permission to write in that folder was not granted, so editing is off. You can still look around — or open the folder again and choose Allow.");
+    }
+    state.dirStack = [dir];
+    state.selected = null;
+    rememberHandle(dir); // v1.1: keep it for one-click reopening next time
+    await refreshListing();
+    toast("Folder opened: " + dir.name);
+  }catch(err){ fail(err, "Could not open the folder"); }
+}
+
+/* ---------- loading a file into editor / preview ---------- */
+function showPane(which){
+  els.welcome.style.display = which === "welcome" ? "block" : "none";
+  els.editor.style.display = which === "editor" ? "block" : "none";
+  els.preview.style.display = which === "preview" ? "flex" : "none";
+  els.info.style.display = which === "info" ? "block" : "none";
+}
+function setDirty(d){
+  state.dirty = d;
+  els.dirtyDot.style.display = d ? "inline" : "none";
+  updateButtons();
+}
+function updateButtons(){
+  const hasFile = !!state.fileHandle || state.fallback;
+  els.btnSave.disabled = !(hasFile && (state.fallback || !!state.fileHandle));
+  els.btnNew.disabled = !(state.api && !!currentDir());
+  els.btnDelete.disabled = !state.selected || state.fallback;
+  els.btnOpenFolder.disabled = state.fallback;
+}
+
+async function loadFile(handle, name){
+  state.fileHandle = handle; state.fileName = name;
+  els.currentName.textContent = name;
+  let file;
+  try{ file = await handle.getFile(); }
+  catch(err){ fail(err, "Could not read “" + name + "”"); return; }
+  const e = extOf(name);
+  if (IMG_EXTS.has(e)){
+    if (state._objUrl) URL.revokeObjectURL(state._objUrl);
+    state._objUrl = URL.createObjectURL(file);
+    els.previewImg.src = state._objUrl;
+    showPane("preview"); setDirty(false); updateButtons(); return;
+  }
+  const looksText = TEXT_EXTS.has(e) || (file.type && (file.type.startsWith("text/") || file.type === "application/json"));
+  if (looksText || !e){
+    try{
+      els.editor.value = await file.text();
+      showPane("editor"); setDirty(false); updateButtons();
+      els.editor.focus();
+      return;
+    }catch(err){ fail(err, "Could not read “" + name + "” as text"); return; }
+  }
+  // Unknown/binary: try a careful text decode for small files, else info pane.
+  if (file.size <= 512 * 1024){
+    try{
+      const txt = await file.text();
+      const bad = (txt.match(/�/g) || []).length;
+      if (bad <= Math.max(2, txt.length * 0.01)){
+        els.editor.value = txt;
+        showPane("editor"); setDirty(false); updateButtons();
+        return;
+      }
+    }catch(err){ /* fall through to info */ }
+  }
+  els.info.innerHTML = "";
+  const h = document.createElement("h2"); h.textContent = name;
+  const p = document.createElement("p");
+  p.textContent = "Size: " + fmtSize(file.size) + (file.type ? " · Type: " + file.type : "") +
+    "\nBlackout Files can edit text files and preview pictures — it can't edit this kind of file.";
+  p.style.whiteSpace = "pre-line";
+  els.info.append(h, p);
+  showPane("info"); setDirty(false); updateButtons();
+}
+
+/* ---------- saving ---------- */
+async function saveCurrent(){
+  if (state.fallback){ downloadFallbackCopy(); return; }
+  if (!state.fileHandle){ return; }
+  if (els.editor.style.display === "none"){ return; } // only the editor saves
+  try{
+    if (!(await ensurePermission(state.fileHandle, true))){
+      showError("Permission to save was denied. Re-open the file and choose Allow, then save again.");
+      return;
+    }
+    const writable = await state.fileHandle.createWritable();
+    if (typeof writable.truncate === "function") await writable.truncate(0);
+    await writable.write(els.editor.value);
+    await writable.close();
+    setDirty(false);
+    toast("Saved " + state.fileName);
+    refreshListing();
+  }catch(err){ fail(err, "Could not save “" + state.fileName + "”"); }
+}
+
+/* ---------- new file ---------- */
+function openNewModal(){
+  const dir = currentDir();
+  if (!dir){ showError("Open a folder first — new files are created inside the folder you have open."); return; }
+  els.newModalWhere.textContent = "It will be created in “" + (dir.name || "this folder") + "”.";
+  els.newName.value = "";
+  els.newModal.classList.add("show");
+  setTimeout(() => els.newName.focus(), 30);
+}
+async function createNewFile(name){
+  name = (name || "").trim();
+  if (!name){ showError("Give the new file a name first."); return null; }
+  const dir = currentDir();
+  if (!dir){ showError("Open a folder first — new files are created inside the folder you have open."); return null; }
+  try{
+    const handle = await dir.getFileHandle(name, { create: true });
+    els.newModal.classList.remove("show");
+    await refreshListing();
+    state.selected = { name, kind: "file", handle, inFolder: true };
+    refreshSelectionHighlight();
+    await loadFile(handle, name);
+    toast("Created " + name);
+    return handle;
+  }catch(err){ fail(err, "Could not create “" + name + "”"); return null; }
+}
+
+/* ---------- delete (always confirmed) ---------- */
+let pendingDelete = null;
+function openDeleteModal(){
+  const sel = state.selected;
+  if (!sel) return;
+  pendingDelete = sel;
+  els.delText.textContent = "“" + sel.name + "” will be deleted from your device. This cannot be undone." +
+    (sel.kind === "directory" ? " Only empty folders can be deleted." : "");
+  els.delModal.classList.add("show");
+}
+async function deleteSelected(){
+  const sel = pendingDelete;
+  els.delModal.classList.remove("show");
+  pendingDelete = null;
+  if (!sel) return false;
+  try{
+    if (sel.inFolder && currentDir()){
+      await currentDir().removeEntry(sel.name, { recursive: false });
+    } else if (typeof sel.handle.remove === "function"){
+      await sel.handle.remove();
+      state.loose = state.loose.filter(x => x.handle !== sel.handle);
+    } else {
+      showError("This file was opened on its own, so Blackout Files can't delete it from here. Open its folder with Open Folder, then delete it from the list.");
+      return false;
+    }
+    if (state.fileHandle === sel.handle){
+      state.fileHandle = null; state.fileName = "";
+      els.currentName.textContent = ""; els.editor.value = "";
+      setDirty(false); showPane("welcome");
+    }
+    if (state.selected === sel) state.selected = null;
+    await refreshListing();
+    toast("Deleted " + sel.name);
+    return true;
+  }catch(err){ fail(err, "Could not delete “" + sel.name + "”"); return false; }
+}
+
+/* ---------- fallback (no File System Access API) ---------- */
+function downloadFallbackCopy(){
+  const blob = new Blob([els.editor.value], { type: "text/plain" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = state.fallbackName || "edited.txt";
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  setDirty(false);
+  toast("Downloaded an edited copy of " + (state.fallbackName || "the file"));
+}
+function initFallback(){
+  state.fallback = true;
+  els.notice.innerHTML = "<b>Blackout Files needs Chrome or Edge for real file editing.</b> " +
+    "This browser can't save changes back to your files. You can still open a file below, edit it, and download the edited copy — the original on your device won't change.";
+  els.notice.classList.add("show");
+  els.btnOpenFile.textContent = "Open File (copy)";
+  els.btnSave.textContent = "Download copy";
+  updateButtons();
+}
+els.fallbackInput.addEventListener("change", async () => {
+  const f = els.fallbackInput.files && els.fallbackInput.files[0];
+  els.fallbackInput.value = "";
+  if (!f) return;
+  state.fallbackName = f.name;
+  els.currentName.textContent = f.name + " (copy)";
+  const e = extOf(f.name);
+  if (IMG_EXTS.has(e)){
+    if (state._objUrl) URL.revokeObjectURL(state._objUrl);
+    state._objUrl = URL.createObjectURL(f);
+    els.previewImg.src = state._objUrl;
+    showPane("preview"); return;
+  }
+  try{
+    els.editor.value = await f.text();
+    showPane("editor"); setDirty(false); updateButtons();
+  }catch(err){ fail(err, "Could not read that file"); }
+});
+
+/* ---------- wiring ---------- */
+els.btnOpenFile.addEventListener("click", openFiles);
+els.btnOpenFolder.addEventListener("click", openFolder);
+els.btnSave.addEventListener("click", saveCurrent);
+els.btnNew.addEventListener("click", openNewModal);
+els.btnDelete.addEventListener("click", openDeleteModal);
+$("newCancel").addEventListener("click", () => els.newModal.classList.remove("show"));
+$("newCreate").addEventListener("click", () => createNewFile(els.newName.value));
+els.newName.addEventListener("keydown", (ev) => { if (ev.key === "Enter") createNewFile(els.newName.value); });
+$("delCancel").addEventListener("click", () => { pendingDelete = null; els.delModal.classList.remove("show"); });
+$("delConfirm").addEventListener("click", deleteSelected);
+els.editor.addEventListener("input", () => setDirty(true));
+document.addEventListener("keydown", (ev) => {
+  if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "s"){
+    ev.preventDefault();
+    if (!els.btnSave.disabled) saveCurrent();
+  }
+});
+
+/* ---------- boot ---------- */
+if (!state.api) initFallback();
+updateButtons();
+if (state.api) renderRemembered();
+
+/* Small handle for automated tests — drives the same functions the buttons do. */
+window.__bf = {
+  state, openFiles, openFolder, refreshListing, selectEntry, loadFile,
+  saveCurrent, createNewFile, openDeleteModal, deleteSelected,
+  rememberHandle, forgetRemembered, openRemembered, renderRemembered, idbAll,
+  get pendingDelete(){ return pendingDelete; },
+};
+</script>
+<script>
+/* PWA: link the manifest and register the service worker only when
+   served over http(s). From a downloaded file (file://) both are
+   skipped entirely, so the app runs exactly the same with no errors —
+   just no install prompt. */
+if (location.protocol === "https:" || location.protocol === "http:") {
+  const link = document.createElement("link");
+  link.rel = "manifest";
+  link.href = "manifest.webmanifest";
+  document.head.appendChild(link);
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("sw.js").catch(() => {});
+    });
+  }
+}
+</script>
+</body>
+</html>
