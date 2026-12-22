@@ -1,0 +1,144 @@
+{
+  "name": "Blackout Store updates",
+  "repo": "Saturn1880/Blackout-OS-apps-for-Android-only",
+  "updated": "2026-12-22",
+  "howToPublish": "Upload the new APK to downloads/android/ in this repo, then edit this file: bump that app's version, versionCode, path and changelog, and set updated to today. Blackout Store checks this file and offers the update.",
+  "apps": [
+    {
+      "name": "Blackout Browser",
+      "package": "com.blackout.browser",
+      "version": "2.2",
+      "versionCode": 13,
+      "path": "downloads/android/Blackout-Browser-v2.2.apk",
+      "changelog": "Tab groups, bookmarks, Google search, pop-up blocking."
+    },
+    {
+      "name": "Blackout AI",
+      "package": "com.blackout.ai",
+      "version": "6.4",
+      "versionCode": 17,
+      "path": "downloads/android/Blackout-AI-v6.4.apk",
+      "changelog": "Simple plain answers and game/app maker download cards."
+    },
+    {
+      "name": "Blackout AI Local",
+      "package": "com.blackout.ailocal",
+      "version": "3.3",
+      "versionCode": 11,
+      "path": "downloads/android/Blackout-AI-Local-v3.3.apk",
+      "changelog": "Offline brain, Ultra mode, exact math, maker."
+    },
+    {
+      "name": "Blackout Files",
+      "package": "com.blackout.files",
+      "version": "1.4",
+      "versionCode": 5,
+      "path": "downloads/android/Blackout-Files-v1.4.apk",
+      "changelog": "Categories, analyze, trash, Blackout Link."
+    },
+    {
+      "name": "Blackout Gallery",
+      "package": "com.blackout.gallery",
+      "version": "1.4",
+      "versionCode": 5,
+      "path": "downloads/android/Blackout-Gallery-v1.4.apk",
+      "changelog": "Erase object: draw a circle, surroundings rebuilt."
+    },
+    {
+      "name": "Blackout Sound",
+      "package": "com.blackout.sound",
+      "version": "1.2",
+      "versionCode": 3,
+      "path": "downloads/android/Blackout-Sound-v1.2.apk",
+      "changelog": "Music player."
+    },
+    {
+      "name": "Blackout Calculator",
+      "package": "com.blackout.calculator",
+      "version": "2.3",
+      "versionCode": 2,
+      "path": "downloads/android/Blackout-Calculator-v2.3.apk",
+      "changelog": "Scientific calculator, fractions, converter."
+    },
+    {
+      "name": "Blackout Camera",
+      "package": "com.blackout.camera",
+      "version": "1.5",
+      "versionCode": 6,
+      "path": "downloads/android/Blackout-Camera-v1.5.apk",
+      "changelog": "Enhance AI v2: glare fix, face enhance, 2x upscale."
+    },
+    {
+      "name": "Blackout Auto Caller",
+      "package": "com.blackout.autocaller",
+      "version": "2.2",
+      "versionCode": 4,
+      "path": "downloads/android/Blackout-Auto-Caller-v2.2.apk",
+      "changelog": "Real-number callback and scam screening."
+    },
+    {
+      "name": "Blackout Cloud",
+      "package": "com.blackout.cloud",
+      "version": "1.3",
+      "versionCode": 4,
+      "path": "downloads/android/Blackout-Cloud-v1.3.apk",
+      "changelog": "Encrypted storage in your own private repo."
+    },
+    {
+      "name": "Blackout Weather",
+      "package": "com.blackout.weather",
+      "version": "1.0",
+      "versionCode": 1,
+      "path": "downloads/android/Blackout-Weather-v1.0.apk",
+      "changelog": "Radar, satellite, storm alerts, next 10 days."
+    },
+    {
+      "name": "Blackout Contacts",
+      "package": "com.blackout.contacts",
+      "version": "1.0",
+      "versionCode": 1,
+      "path": "downloads/android/Blackout-Contacts-v1.0.apk",
+      "changelog": "Real contacts, favorites, vCard import/export."
+    },
+    {
+      "name": "Blackout Phone",
+      "package": "com.blackout.phone",
+      "version": "1.0",
+      "versionCode": 1,
+      "path": "downloads/android/Blackout-Phone-v1.0.apk",
+      "changelog": "Dialer, recents, System Relay."
+    },
+    {
+      "name": "Blackout Messages",
+      "package": "com.blackout.messages",
+      "version": "1.0",
+      "versionCode": 1,
+      "path": "downloads/android/Blackout-Messages-v1.0.apk",
+      "changelog": "Real SMS, photos, stickers, location texts."
+    },
+    {
+      "name": "Blackout UI",
+      "package": "com.blackout.ui",
+      "version": "1.3",
+      "versionCode": 4,
+      "path": "downloads/android/Blackout-UI-v1.3.apk",
+      "changelog": "Home-screen Calculator vault, App Guard, themes."
+    },
+    {
+      "name": "Blackout Antivirus",
+      "package": "com.blackout.antivirus",
+      "version": "1.0",
+      "versionCode": 1,
+      "path": "downloads/android/Blackout-Antivirus-v1.0.apk",
+      "changelog": "App/file/ZIP scans, scam-call hang-up."
+    },
+    {
+      "name": "Blackout Store",
+      "package": "com.blackout.store",
+      "version": "1.0",
+      "versionCode": 1,
+      "path": "downloads/android/Blackout-Store-v1.0.apk",
+      "changelog": "Storefront and uninstall manager. Update system arrives in 1.1."
+    }
+  ]
+}
